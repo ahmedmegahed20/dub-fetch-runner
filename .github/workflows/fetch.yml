@@ -1,0 +1,25 @@
+name: fetch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Install yt-dlp
+        run: |
+          curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          chmod +x /usr/local/bin/yt-dlp
+          yt-dlp --version
+      - name: Download
+        run: |
+          yt-dlp -f "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]" --merge-output-format mp4 -o video.mp4 "https://youtu.be/PHiNtAjjCNU" || yt-dlp -f "b[height<=720]" --merge-output-format mp4 -o video.mp4 "https://youtu.be/PHiNtAjjCNU"
+          ls -lh video.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 video.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: video.mp4
+          retention-days: 1
