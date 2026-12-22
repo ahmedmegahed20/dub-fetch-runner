@@ -8,18 +8,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Install yt-dlp
+      - name: Install yt-dlp and deno
         run: |
           curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
           chmod +x /usr/local/bin/yt-dlp
+          curl -fsSL https://deno.land/install.sh | sh -s -- -y
+          echo "$HOME/.deno/bin" >> $GITHUB_PATH
           yt-dlp --version
       - name: Download
         run: |
-          yt-dlp -f "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]" --merge-output-format mp4 -o video.mp4 "https://youtu.be/PHiNtAjjCNU" || yt-dlp -f "b[height<=720]" --merge-output-format mp4 -o video.mp4 "https://youtu.be/PHiNtAjjCNU"
-          ls -lh video.mp4
-          ffprobe -v error -show_entries format=duration,size -of default=nw=1 video.mp4
+          export PATH="$HOME/.deno/bin:$PATH"
+          deno --version
+          yt-dlp -f "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]" --merge-output-format mp4 -o video.mp4 "https://youtu.be/PHiNtAjjCNU" || true
+          if [ ! -f video.mp4 ]; then
+            yt-dlp --extractor-args "youtube:player_client=tv" -f "b[height<=720]" -o video.mp4 "https://youtu.be/PHiNtAjjCNU" || true
+          fi
+          if [ ! -f video.mp4 ]; then
+            yt-dlp --extractor-args "youtube:player_client=android_vr" -f "b[height<=720]" -o video.mp4 "https://youtu.be/PHiNtAjjCNU" || true
+          fi
+          ls -lh
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 video.mp4 || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: video
           path: video.mp4
           retention-days: 1
+          if-no-files-found: warn
